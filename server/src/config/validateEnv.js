@@ -12,15 +12,16 @@ const validateEnv = () => {
     process.exit(1);
   }
 
-  const optional = {
-    'Email (SMTP_*)': ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'],
-    'Push (VAPID_*)': ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'],
-  };
-  Object.entries(optional).forEach(([label, names]) => {
-    if (names.some((n) => !process.env[n])) {
-      console.warn(`Warning: ${label} not fully configured, that channel will not work.`);
-    }
-  });
+  const smtpReady = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS;
+  if (!process.env.BREVO_API_KEY && !smtpReady) {
+    console.warn('Warning: email not configured (set BREVO_API_KEY), emails will fail.');
+  }
+
+  const pushReady =
+    process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT;
+  if (!pushReady) {
+    console.warn('Warning: push (VAPID_*) not configured, push will not work.');
+  }
 };
 
 module.exports = validateEnv;
