@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* csslint ignore:unknownAtRules */
+@custom-variant dark (&:where(.dark, .dark *));
