@@ -56,7 +56,7 @@ const deliver = async (notification, user) => {
     notification.lastError = undefined;
   } catch (error) {
     notification.status = 'failed';
-    notification.lastError = error.message;
+    notification.lastError = error.message || error.code || String(error);
     console.error(`${notification.channel} failed for notification ${notification._id}:`, error.message);
   }
   await notification.save();
