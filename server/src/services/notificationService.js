@@ -74,7 +74,7 @@ const createNotification = async (data) => {
 
 // Main job: find what is due now and create/send notifications
 const processDueReminders = async ({ ignoreSendHour = false } = {}) => {
-  const users = await User.find({}).select('email timezone emailNotifications');
+  const users = await User.find({}).select('email timezone emailNotifications emailVerified');
   let created = 0;
 
   for (const user of users) {
@@ -116,7 +116,7 @@ const processDueReminders = async ({ ignoreSendHour = false } = {}) => {
         }
 
         // Email
-        if (reminder.channels.email && user.emailNotifications) {
+        if (reminder.channels.email && user.emailNotifications && user.emailVerified) {
           const n = await createNotification({ ...base, channel: 'email' });
           if (n) {
             created++;

@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
+const { issueVerification, hashToken } = require('../services/verificationService');
 
 // Shape of the user data we send back (never includes the password)
 const userResponse = (user) => ({
@@ -8,6 +9,7 @@ const userResponse = (user) => ({
   email: user.email,
   timezone: user.timezone,
   emailNotifications: user.emailNotifications,
+  emailVerified: user.emailVerified,
 });
 
 // POST /api/auth/register
@@ -21,9 +23,21 @@ const register = async (req, res) => {
 
   const user = await User.create({ name, email, password, timezone });
 
+  let emailSent = true;
+  try {
+    await issueVerification(user);
+  } catch (error) {
+    emailSent = false;
+    console.error('Verification email failed:', error.message || error);
+  }
+
+  // No login token yet: the user must confirm their email first
   res.status(201).json({
-    user: userResponse(user),
-    token: generateToken(user._id),
+    message: emailSent
+      ? 'Account created. Check your email for a confirmation link.'
+      : 'Account created, but we could not send the email. Use "Resend link".',
+    email: user.email,
+    emailSent,
   });
 };
 
@@ -31,11 +45,17 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   const { email, password } = req.body;
 
-  // password has select:false, so we must ask for it explicitly
   const user = await User.findOne({ email }).select('+password');
 
   if (!user || !(await user.matchPassword(password))) {
     return res.status(401).json({ message: 'Invalid email or password' });
+  }
+
+  if (!user.emailVerified) {
+    return res.status(403).json({
+      message: 'Please confirm your email first. Check your inbox for the link.',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
   }
 
   res.json({
@@ -44,9 +64,49 @@ const login = async (req, res) => {
   });
 };
 
+// POST /api/auth/verify-email   body: { token }
+const verifyEmail = async (req, res) => {
+  const user = await User.findOne({
+    verificationTokenHash: hashToken(req.body.token),
+    verificationExpires: { $gt: new Date() },
+  });
+
+  if (!user) {
+    return res
+      .status(400)
+      .json({ message: 'This link is invalid or has expired. Request a new one.' });
+  }
+
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $set: { emailVerified: true },
+      $unset: { verificationTokenHash: '', verificationExpires: '' },
+    }
+  );
+
+  res.json({ message: 'Email confirmed. You can now log in.' });
+};
+
+// POST /api/auth/resend-verification   body: { email }
+const resendVerification = async (req, res) => {
+  const user = await User.findOne({ email: req.body.email });
+
+  if (user && !user.emailVerified) {
+    try {
+      await issueVerification(user);
+    } catch (error) {
+      console.error('Verification email failed:', error.message || error);
+    }
+  }
+
+  // Same answer either way, so nobody can use this to discover accounts
+  res.json({ message: 'If that account exists and is not confirmed, a new link has been sent.' });
+};
+
 // GET /api/auth/me
 const getMe = async (req, res) => {
   res.json({ user: userResponse(req.user) });
 };
 
-module.exports = { register, login, getMe };
+module.exports = { register, login, verifyEmail, resendVerification, getMe };

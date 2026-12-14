@@ -1,6 +1,12 @@
 const express = require('express');
 const { body } = require('express-validator');
-const { register, login, getMe } = require('../controllers/authController');
+const {
+  register,
+  login,
+  verifyEmail,
+  resendVerification,
+  getMe,
+} = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 
@@ -28,5 +34,20 @@ router.post(
   login
 );
 
+router.post(
+  '/verify-email',
+  [body('token').isString().isHexadecimal().isLength({ min: 64, max: 64 }).withMessage('Invalid link')],
+  validate,
+  verifyEmail
+);
+
+router.post(
+  '/resend-verification',
+  [body('email').trim().isEmail().withMessage('Please enter a valid email').normalizeEmail()],
+  validate,
+  resendVerification
+);
+
 router.get('/me', protect, getMe);
+
 module.exports = router;

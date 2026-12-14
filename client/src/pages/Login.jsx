@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
 import FormInput from '../components/FormInput';
@@ -10,9 +11,10 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
+  const [notVerified, setNotVerified] = useState(false);
+  const [resendMsg, setResendMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Already logged in? Go straight to the dashboard
   if (user) return <Navigate to="/dashboard" replace />;
 
   const handleChange = (e) => {
@@ -31,6 +33,8 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setServerError('');
+    setNotVerified(false);
+    setResendMsg('');
     if (!validate()) return;
 
     setSubmitting(true);
@@ -38,9 +42,20 @@ export default function Login() {
       await login(form.email, form.password);
       navigate('/dashboard');
     } catch (err) {
+      if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') setNotVerified(true);
       setServerError(err.response?.data?.message || 'Cannot reach the server. Try again.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResendMsg('');
+    try {
+      const res = await api.post('/auth/resend-verification', { email: form.email });
+      setResendMsg(res.data.message);
+    } catch (err) {
+      setResendMsg(err.response?.data?.message || 'Could not send the email. Try again.');
     }
   };
 
@@ -59,7 +74,21 @@ export default function Login() {
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {serverError && (
-          <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{serverError}</div>
+          <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            {serverError}
+            {notVerified && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  className="font-medium text-indigo-700 underline"
+                >
+                  Resend confirmation link
+                </button>
+                {resendMsg && <p className="mt-1 text-green-700">{resendMsg}</p>}
+              </div>
+            )}
+          </div>
         )}
         <FormInput
           label="Email"

@@ -31,6 +31,15 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    // Email verification
+    emailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    // Only a hash of the token is stored, never the token itself
+    verificationTokenHash: { type: String, select: false },
+    verificationExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );

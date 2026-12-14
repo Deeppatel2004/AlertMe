@@ -27,12 +27,11 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
   };
 
+  // Registering no longer logs the user in: they must confirm their email first
   const register = async (name, email, password) => {
-    // Send the browser's real timezone, e.g. "Asia/Kolkata"
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const res = await api.post('/auth/register', { name, email, password, timezone });
-    localStorage.setItem('alertme_token', res.data.token);
-    setUser(res.data.user);
+    return res.data;
   };
 
   const logout = () => {
