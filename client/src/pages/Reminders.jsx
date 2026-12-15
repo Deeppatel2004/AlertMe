@@ -178,7 +178,7 @@ export default function Reminders() {
             {hasFilters ? 'No reminders match your filters' : 'No reminders yet'}
           </p>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-                       {hasFilters ? 'Try clearing a filter.' : 'Tap the Add button to create your first one.'} {hasFilters ? 'Try clearing a filter.' : 'Add your first reminder in the next step.'}
+            {hasFilters ? 'Try clearing a filter.' : 'Tap the Add button to create your first one.'}
           </p>
         </div>
       ) : (
