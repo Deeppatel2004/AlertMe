@@ -115,6 +115,11 @@ export default function Login() {
         >
           {submitting ? 'Logging in...' : 'Log in'}
         </button>
+                <div className="text-right">
+          <Link to="/forgot-password" className="text-sm font-medium text-indigo-600 hover:underline">
+            Forgot password?
+          </Link>
+        </div>
       </form>
     </AuthLayout>
   );

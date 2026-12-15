@@ -40,6 +40,10 @@ const userSchema = new mongoose.Schema(
     // Only a hash of the token is stored, never the token itself
     verificationTokenHash: { type: String, select: false },
     verificationExpires: { type: Date, select: false },
+
+    // Password reset (same idea: only a hash is stored)
+    resetTokenHash: { type: String, select: false },
+    resetExpires: { type: Date, select: false },
   },
   { timestamps: true }
 );

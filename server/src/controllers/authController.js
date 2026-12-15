@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
 const { issueVerification, hashToken } = require('../services/verificationService');
+const { issuePasswordReset } = require('../services/passwordResetService');
 
 // Shape of the user data we send back (never includes the password)
 const userResponse = (user) => ({
@@ -104,9 +105,55 @@ const resendVerification = async (req, res) => {
   res.json({ message: 'If that account exists and is not confirmed, a new link has been sent.' });
 };
 
+// POST /api/auth/forgot-password   body: { email }
+const forgotPassword = async (req, res) => {
+  const user = await User.findOne({ email: req.body.email });
+
+  if (user) {
+    try {
+      await issuePasswordReset(user);
+    } catch (error) {
+      console.error('Password reset email failed:', error.message || error);
+    }
+  }
+
+  // Same answer either way, so nobody can discover which emails have accounts
+  res.json({ message: 'If an account exists for that email, a reset link has been sent.' });
+};
+
+// POST /api/auth/reset-password   body: { token, password }
+const resetPassword = async (req, res) => {
+  const user = await User.findOne({
+    resetTokenHash: hashToken(req.body.token),
+    resetExpires: { $gt: new Date() },
+  });
+
+  if (!user) {
+    return res
+      .status(400)
+      .json({ message: 'This link is invalid or has expired. Request a new one.' });
+  }
+
+  user.password = req.body.password; // hashed automatically on save
+  user.emailVerified = true; // they proved they own this inbox
+  user.resetTokenHash = undefined;
+  user.resetExpires = undefined;
+  await user.save();
+
+  res.json({ message: 'Password updated. You can now log in.' });
+};
+
 // GET /api/auth/me
 const getMe = async (req, res) => {
   res.json({ user: userResponse(req.user) });
 };
 
-module.exports = { register, login, verifyEmail, resendVerification, getMe };
+module.exports = {
+  register,
+  login,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  resetPassword,
+  getMe,
+};

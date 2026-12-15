@@ -5,6 +5,8 @@ const {
   login,
   verifyEmail,
   resendVerification,
+  forgotPassword,
+  resetPassword,
   getMe,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
@@ -46,6 +48,23 @@ router.post(
   [body('email').trim().isEmail().withMessage('Please enter a valid email').normalizeEmail()],
   validate,
   resendVerification
+);
+
+router.post(
+  '/forgot-password',
+  [body('email').trim().isEmail().withMessage('Please enter a valid email').normalizeEmail()],
+  validate,
+  forgotPassword
+);
+
+router.post(
+  '/reset-password',
+  [
+    body('token').isString().isHexadecimal().isLength({ min: 64, max: 64 }).withMessage('Invalid link'),
+    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
+  ],
+  validate,
+  resetPassword
 );
 
 router.get('/me', protect, getMe);
