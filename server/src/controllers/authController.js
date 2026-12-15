@@ -9,6 +9,7 @@ const userResponse = (user) => ({
   name: user.name,
   email: user.email,
   timezone: user.timezone,
+  sendHour: user.sendHour,
   emailNotifications: user.emailNotifications,
   emailVerified: user.emailVerified,
 });
@@ -143,6 +144,32 @@ const resetPassword = async (req, res) => {
   res.json({ message: 'Password updated. You can now log in.' });
 };
 
+const isValidTimezone = (tz) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// PATCH /api/auth/settings   body: any of { name, timezone, sendHour, emailNotifications }
+const updateSettings = async (req, res) => {
+  const { name, timezone, sendHour, emailNotifications } = req.body;
+
+  if (timezone !== undefined && !isValidTimezone(timezone)) {
+    return res.status(400).json({ message: 'Unknown timezone' });
+  }
+
+  if (name !== undefined) req.user.name = name;
+  if (timezone !== undefined) req.user.timezone = timezone;
+  if (sendHour !== undefined) req.user.sendHour = sendHour;
+  if (emailNotifications !== undefined) req.user.emailNotifications = emailNotifications;
+
+  await req.user.save();
+  res.json({ user: userResponse(req.user) });
+};
+
 // GET /api/auth/me
 const getMe = async (req, res) => {
   res.json({ user: userResponse(req.user) });
@@ -155,5 +182,6 @@ module.exports = {
   resendVerification,
   forgotPassword,
   resetPassword,
+  updateSettings,
   getMe,
 };

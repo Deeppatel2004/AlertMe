@@ -7,6 +7,7 @@ const {
   resendVerification,
   forgotPassword,
   resetPassword,
+  updateSettings,
   getMe,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
@@ -65,6 +66,19 @@ router.post(
   ],
   validate,
   resetPassword
+);
+
+router.patch(
+  '/settings',
+  protect,
+  [
+    body('name').optional().trim().notEmpty().withMessage('Name cannot be empty').isLength({ max: 50 }),
+    body('timezone').optional().isString().isLength({ max: 64 }),
+    body('sendHour').optional().isInt({ min: 0, max: 23 }).withMessage('Hour must be 0 to 23').toInt(),
+    body('emailNotifications').optional().isBoolean().withMessage('Invalid value').toBoolean(),
+  ],
+  validate,
+  updateSettings
 );
 
 router.get('/me', protect, getMe);

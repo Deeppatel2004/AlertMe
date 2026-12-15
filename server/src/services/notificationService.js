@@ -13,6 +13,7 @@ const {
 } = require('../utils/dateUtils');
 
 const MAX_ATTEMPTS = 3;
+// Fallback for any account that has no saved send hour
 const NOTIFY_HOUR = Number(process.env.NOTIFY_HOUR ?? 9);
 
 const escapeHtml = (text) =>
@@ -74,12 +75,16 @@ const createNotification = async (data) => {
 
 // Main job: find what is due now and create/send notifications
 const processDueReminders = async ({ ignoreSendHour = false } = {}) => {
-  const users = await User.find({}).select('email timezone emailNotifications emailVerified');
+  // CHANGED: also load each user's own send hour
+  const users = await User.find({}).select(
+    'email timezone sendHour emailNotifications emailVerified'
+  );
   let created = 0;
 
   for (const user of users) {
-    // Wait until it is the user's preferred time of day
-    if (!ignoreSendHour && getHourInTimezone(user.timezone) < NOTIFY_HOUR) continue;
+    // CHANGED: wait until it is THIS user's preferred hour (falls back to NOTIFY_HOUR)
+    const sendHour = user.sendHour ?? NOTIFY_HOUR;
+    if (!ignoreSendHour && getHourInTimezone(user.timezone) < sendHour) continue;
 
     const today = getTodayInTimezone(user.timezone);
     const hasPushDevice = (await PushSubscription.countDocuments({ user: user._id })) > 0;

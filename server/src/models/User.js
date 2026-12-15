@@ -31,6 +31,13 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+        // Hour of the day (0-23, in the user's timezone) when alerts are sent
+    sendHour: {
+      type: Number,
+      min: 0,
+      max: 23,
+      default: 9,
+    },
 
     // Email verification
     emailVerified: {
