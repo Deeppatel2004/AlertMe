@@ -3,7 +3,97 @@
 /* csslint ignore:unknownAtRules */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* iPhone date and time inputs ignore normal width rules */
+/* ---------- Brand colors (taken from the logo) ---------- */
+@theme {
+  /* The app's accent color. Every "indigo-*" class now uses the logo blue. */
+  --color-indigo-50: #eaf6fc;
+  --color-indigo-100: #d0ecf8;
+  --color-indigo-200: #a6dcf1;
+  --color-indigo-300: #6cc5e7;
+  --color-indigo-400: #35aadb;
+  --color-indigo-500: #1f8fc4;
+  --color-indigo-600: #1a74a8;
+  --color-indigo-700: #175d88;
+  --color-indigo-800: #164b6d;
+  --color-indigo-900: #133a64;
+  --color-indigo-950: #0d2744;
+
+  /* Navy-tinted dark mode. Delete these five lines for neutral grey. */
+  --color-gray-600: #3b5671;
+  --color-gray-700: #1e3650;
+  --color-gray-800: #112437;
+  --color-gray-900: #0a1624;
+  --color-gray-950: #060e18;
+
+  /* Animation utilities (animate-fade-up, animate-pop, animate-float ...) */
+  --animate-fade-up: fade-up 0.45s ease-out backwards;
+  --animate-fade-in: fade-in 0.4s ease-out backwards;
+  --animate-pop: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  --animate-ring: ring 1.2s ease-in-out;
+  --animate-float: float 4s ease-in-out infinite;
+}
+
+/* ---------- Animations ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ring {
+  0%, 100% { rotate: 0deg; }
+  15% { rotate: 14deg; }
+  30% { rotate: -12deg; }
+  45% { rotate: 9deg; }
+  60% { rotate: -6deg; }
+  75% { rotate: 3deg; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* Page content appears one block after another.
+   "backwards" fill means nothing stays locked after the animation ends,
+   so hover and press effects keep working. */
+.page-enter > * {
+  animation: fade-up 0.45s ease-out backwards;
+}
+.page-enter > *:nth-child(2) { animation-delay: 60ms; }
+.page-enter > *:nth-child(3) { animation-delay: 120ms; }
+.page-enter > *:nth-child(4) { animation-delay: 180ms; }
+.page-enter > *:nth-child(5) { animation-delay: 240ms; }
+.page-enter > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+/* Cards inside a grid pop in one by one (the calendar grid is excluded) */
+.page-enter .grid:not(.grid-cols-7) > * {
+  animation: pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.page-enter .grid:not(.grid-cols-7) > *:nth-child(1) { animation-delay: 140ms; }
+.page-enter .grid:not(.grid-cols-7) > *:nth-child(2) { animation-delay: 190ms; }
+.page-enter .grid:not(.grid-cols-7) > *:nth-child(3) { animation-delay: 240ms; }
+.page-enter .grid:not(.grid-cols-7) > *:nth-child(4) { animation-delay: 290ms; }
+.page-enter .grid:not(.grid-cols-7) > *:nth-child(n + 5) { animation-delay: 340ms; }
+
+/* ---------- Touch feel ---------- */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* ---------- iPhone date and time inputs ---------- */
 input[type='date'],
 input[type='time'] {
   -webkit-appearance: none;
@@ -11,4 +101,15 @@ input[type='time'] {
   min-width: 0;
   max-width: 100%;
   min-height: 2.75rem;
+}
+
+/* ---------- Respect "reduce motion" ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

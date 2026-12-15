@@ -1,6 +1,7 @@
 import { Moon, Sun, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import Logo from './Logo';
 
 export default function Header() {
   const { user, logout } = useAuth();
@@ -9,9 +10,7 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between border-b border-gray-200 bg-white/90 px-4 py-3 backdrop-blur md:px-6 dark:border-gray-700 dark:bg-gray-800/90">
       <div className="flex items-center gap-2 md:hidden">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-          🔔
-        </span>
+        <Logo size={32} />
         <span className="font-bold text-gray-900 dark:text-white">AlertMe</span>
       </div>
 

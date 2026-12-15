@@ -1,14 +1,13 @@
 import { NavLink } from 'react-router-dom';
 import { navItems } from './navItems';
 import UnreadBadge from './UnreadBadge';
+import Logo from './Logo';
 
 export default function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-gray-200 bg-white md:flex dark:border-gray-700 dark:bg-gray-800">
       <div className="flex items-center gap-3 px-6 py-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-xl text-white">
-          🔔
-        </div>
+        <Logo size={40} />
         <span className="text-xl font-bold text-gray-900 dark:text-white">AlertMe</span>
       </div>
 
