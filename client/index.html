@@ -7,7 +7,7 @@
 
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#1a74a8" />
+    <meta name="theme-color" content="#ffffff" />
 
     <!-- Installed-app settings for iPhone and Android -->
     <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -15,6 +15,19 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AlertMe" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+
+    <!-- Apply the saved theme before the page paints (no white flash) -->
+    <script>
+      try {
+        var t =
+          localStorage.getItem('alertme_theme') ||
+          (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        if (t === 'dark') document.documentElement.classList.add('dark');
+        document
+          .querySelector('meta[name="theme-color"]')
+          .setAttribute('content', t === 'dark' ? '#112437' : '#ffffff');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
