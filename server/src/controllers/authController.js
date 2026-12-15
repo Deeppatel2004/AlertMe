@@ -1,4 +1,7 @@
 const User = require('../models/User');
+const Reminder = require('../models/Reminder');
+const Notification = require('../models/Notification');
+const PushSubscription = require('../models/PushSubscription');
 const generateToken = require('../utils/generateToken');
 const { issueVerification, hashToken } = require('../services/verificationService');
 const { issuePasswordReset } = require('../services/passwordResetService');
@@ -62,7 +65,7 @@ const login = async (req, res) => {
 
   res.json({
     user: userResponse(user),
-    token: generateToken(user._id),
+    token: generateToken(user._id, user.tokenVersion),
   });
 };
 
@@ -139,9 +142,63 @@ const resetPassword = async (req, res) => {
   user.emailVerified = true; // they proved they own this inbox
   user.resetTokenHash = undefined;
   user.resetExpires = undefined;
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // log out every device
   await user.save();
 
   res.json({ message: 'Password updated. You can now log in.' });
+};
+
+// POST /api/auth/change-password   body: { currentPassword, newPassword }
+// Wrong passwords return 400, not 401, because the website logs users out on any 401.
+const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select('+password');
+
+  if (!(await user.matchPassword(currentPassword))) {
+    return res.status(400).json({ message: 'Current password is incorrect' });
+  }
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ message: 'New password must be different from the current one' });
+  }
+
+  user.password = newPassword;
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // logs out all other devices
+  await user.save();
+
+  // Give this device a fresh token so it stays logged in
+  res.json({
+    message: 'Password changed. Your other devices have been logged out.',
+    token: generateToken(user._id, user.tokenVersion),
+  });
+};
+
+// POST /api/auth/logout-all
+const logoutAll = async (req, res) => {
+  req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
+  await req.user.save();
+
+  res.json({
+    message: 'Logged out on all other devices.',
+    token: generateToken(req.user._id, req.user.tokenVersion),
+  });
+};
+
+// DELETE /api/auth/account   body: { password }
+const deleteAccount = async (req, res) => {
+  const user = await User.findById(req.user._id).select('+password');
+
+  if (!(await user.matchPassword(req.body.password))) {
+    return res.status(400).json({ message: 'Password is incorrect' });
+  }
+
+  await Promise.all([
+    Reminder.deleteMany({ user: user._id }),
+    Notification.deleteMany({ user: user._id }),
+    PushSubscription.deleteMany({ user: user._id }),
+  ]);
+  await User.deleteOne({ _id: user._id });
+
+  res.json({ message: 'Your account and all its data have been deleted.' });
 };
 
 const isValidTimezone = (tz) => {
@@ -182,6 +239,9 @@ module.exports = {
   resendVerification,
   forgotPassword,
   resetPassword,
+  changePassword,
+  logoutAll,
+  deleteAccount,
   updateSettings,
   getMe,
 };

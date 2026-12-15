@@ -18,6 +18,11 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ message: 'User no longer exists' });
     }
 
+    // Logged out everywhere or password changed since this token was issued
+    if ((decoded.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({ message: 'Session expired, please log in again' });
+    }
+
     req.user = user;
     next();
   } catch (error) {

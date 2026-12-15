@@ -7,6 +7,9 @@ const {
   resendVerification,
   forgotPassword,
   resetPassword,
+  changePassword,
+  logoutAll,
+  deleteAccount,
   updateSettings,
   getMe,
 } = require('../controllers/authController');
@@ -66,6 +69,27 @@ router.post(
   ],
   validate,
   resetPassword
+);
+
+router.post(
+  '/change-password',
+  protect,
+  [
+    body('currentPassword').notEmpty().withMessage('Current password is required'),
+    body('newPassword').isLength({ min: 6 }).withMessage('New password must be at least 6 characters'),
+  ],
+  validate,
+  changePassword
+);
+
+router.post('/logout-all', protect, logoutAll);
+
+router.delete(
+  '/account',
+  protect,
+  [body('password').notEmpty().withMessage('Password is required')],
+  validate,
+  deleteAccount
 );
 
 router.patch(

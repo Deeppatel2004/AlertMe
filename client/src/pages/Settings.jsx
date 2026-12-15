@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, BellOff, Send } from 'lucide-react';
+import { Bell, BellOff, Send, ShieldCheck, LogOut, Trash2 } from 'lucide-react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -12,6 +12,14 @@ import {
 
 const fieldClass =
   'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white';
+
+const cardClass =
+  'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700';
+
+const labelClass = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
+
+const msgClass = (type) =>
+  type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700';
 
 const formatHour = (h) => {
   const suffix = h < 12 ? 'AM' : 'PM';
@@ -30,7 +38,7 @@ const getTimezones = (current) => {
 };
 
 export default function Settings() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, logout } = useAuth();
 
   // ----- Preferences -----
   const timezones = useMemo(() => getTimezones(user.timezone), [user.timezone]);
@@ -67,10 +75,7 @@ export default function Settings() {
       setUser(res.data.user);
       setPrefMsg({ type: 'success', text: 'Settings saved.' });
     } catch (err) {
-      setPrefMsg({
-        type: 'error',
-        text: err.response?.data?.message || 'Could not save. Try again.',
-      });
+      setPrefMsg({ type: 'error', text: err.response?.data?.message || 'Could not save. Try again.' });
     } finally {
       setSaving(false);
     }
@@ -117,15 +122,93 @@ export default function Settings() {
 
   const handleTest = () => run(sendTestPush, 'Test sent. It should appear in a few seconds.');
 
-  const msgClass = (type) =>
-    type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700';
+  // ----- Security: change password -----
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState({ type: '', text: '' });
+
+  const changePassword = async (e) => {
+    e.preventDefault();
+    setPwMsg({ type: '', text: '' });
+    if (!pw.current) return setPwMsg({ type: 'error', text: 'Enter your current password.' });
+    if (pw.next.length < 6)
+      return setPwMsg({ type: 'error', text: 'New password must be at least 6 characters.' });
+    if (pw.next !== pw.confirm)
+      return setPwMsg({ type: 'error', text: 'New passwords do not match.' });
+
+    setPwBusy(true);
+    try {
+      const res = await api.post('/auth/change-password', {
+        currentPassword: pw.current,
+        newPassword: pw.next,
+      });
+      localStorage.setItem('alertme_token', res.data.token); // keep this device logged in
+      setPw({ current: '', next: '', confirm: '' });
+      setPwMsg({ type: 'success', text: res.data.message });
+    } catch (err) {
+      setPwMsg({ type: 'error', text: err.response?.data?.message || 'Could not change the password.' });
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  // ----- Security: log out everywhere -----
+  const [outBusy, setOutBusy] = useState(false);
+  const [outMsg, setOutMsg] = useState({ type: '', text: '' });
+
+  const logoutEverywhere = async () => {
+    if (!window.confirm('Log out of all other devices? This device stays logged in.')) return;
+    setOutBusy(true);
+    setOutMsg({ type: '', text: '' });
+    try {
+      const res = await api.post('/auth/logout-all');
+      localStorage.setItem('alertme_token', res.data.token);
+      setOutMsg({ type: 'success', text: res.data.message });
+    } catch (err) {
+      setOutMsg({ type: 'error', text: err.response?.data?.message || 'Something went wrong.' });
+    } finally {
+      setOutBusy(false);
+    }
+  };
+
+  // ----- Danger zone: delete account -----
+  const [showDelete, setShowDelete] = useState(false);
+  const [delPassword, setDelPassword] = useState('');
+  const [delBusy, setDelBusy] = useState(false);
+  const [delMsg, setDelMsg] = useState('');
+
+  const deleteAccount = async (e) => {
+    e.preventDefault();
+    setDelMsg('');
+    if (!delPassword) return setDelMsg('Enter your password to confirm.');
+    if (
+      !window.confirm(
+        'Delete your account permanently? All your reminders and notifications will be erased. This cannot be undone.'
+      )
+    )
+      return;
+
+    setDelBusy(true);
+    try {
+      await api.delete('/auth/account', { data: { password: delPassword } });
+      try {
+        await disablePush(); // remove this browser's push subscription
+      } catch {
+        // not important
+      }
+      logout(); // clears the token, and the app returns to the login page
+    } catch (err) {
+      setDelMsg(err.response?.data?.message || 'Could not delete the account.');
+      setDelBusy(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
 
       {/* Preferences */}
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+      <section className={cardClass}>
         <h2 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">Preferences</h2>
         <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
           Alerts are sent from your chosen hour, in your timezone.
@@ -133,9 +216,7 @@ export default function Settings() {
 
         <form onSubmit={savePrefs} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Name
-            </label>
+            <label className={labelClass}>Name</label>
             <input
               value={prefs.name}
               maxLength={50}
@@ -145,9 +226,7 @@ export default function Settings() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Timezone
-            </label>
+            <label className={labelClass}>Timezone</label>
             <select
               value={prefs.timezone}
               onChange={(e) => setPrefs({ ...prefs, timezone: e.target.value })}
@@ -162,9 +241,7 @@ export default function Settings() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Send my alerts from
-            </label>
+            <label className={labelClass}>Send my alerts from</label>
             <select
               value={prefs.sendHour}
               onChange={(e) => setPrefs({ ...prefs, sendHour: e.target.value })}
@@ -213,7 +290,7 @@ export default function Settings() {
       </section>
 
       {/* Push notifications */}
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+      <section className={cardClass}>
         <h2 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">
           Push notifications
         </h2>
@@ -263,8 +340,81 @@ export default function Settings() {
         )}
       </section>
 
+      {/* Security */}
+      <section className={cardClass}>
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+          <ShieldCheck size={20} /> Security
+        </h2>
+        <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          Changing your password logs you out on every other device.
+        </p>
+
+        <form onSubmit={changePassword} className="space-y-4">
+          <div>
+            <label className={labelClass}>Current password</label>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={pw.current}
+              onChange={(e) => setPw({ ...pw, current: e.target.value })}
+              className={fieldClass}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>New password</label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={pw.next}
+                onChange={(e) => setPw({ ...pw, next: e.target.value })}
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Confirm new password</label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={pw.confirm}
+                onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          {pwMsg.text && (
+            <p className={`rounded-lg p-3 text-sm ${msgClass(pwMsg.type)}`}>{pwMsg.text}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={pwBusy}
+            className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+          >
+            {pwBusy ? 'Changing...' : 'Change password'}
+          </button>
+        </form>
+
+        <div className="mt-6 border-t border-gray-200 pt-5 dark:border-gray-700">
+          <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
+            Lost a phone or used a shared computer? Log out everywhere except here.
+          </p>
+          <button
+            onClick={logoutEverywhere}
+            disabled={outBusy}
+            className="flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            <LogOut size={16} /> {outBusy ? 'Working...' : 'Log out of all other devices'}
+          </button>
+          {outMsg.text && (
+            <p className={`mt-3 rounded-lg p-3 text-sm ${msgClass(outMsg.type)}`}>{outMsg.text}</p>
+          )}
+        </div>
+      </section>
+
       {/* Account */}
-      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+      <section className={cardClass}>
         <h2 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white">Account</h2>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-4">
@@ -276,6 +426,58 @@ export default function Settings() {
             <dd className="text-gray-900 dark:text-white">{user.emailVerified ? 'Yes' : 'No'}</dd>
           </div>
         </dl>
+      </section>
+
+      {/* Danger zone */}
+      <section className="rounded-2xl border border-red-200 bg-red-50 p-5 dark:border-red-900/50 dark:bg-red-900/10">
+        <h2 className="mb-1 text-lg font-semibold text-red-700 dark:text-red-300">Delete account</h2>
+        <p className="mb-4 text-sm text-red-700/80 dark:text-red-300/80">
+          This permanently erases your account, reminders, notifications and push devices. It
+          cannot be undone.
+        </p>
+
+        {!showDelete ? (
+          <button
+            onClick={() => setShowDelete(true)}
+            className="flex items-center gap-2 rounded-lg border border-red-300 bg-white px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-100"
+          >
+            <Trash2 size={16} /> Delete my account
+          </button>
+        ) : (
+          <form onSubmit={deleteAccount} className="space-y-3">
+            <div>
+              <label className={labelClass}>Enter your password to confirm</label>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={delPassword}
+                onChange={(e) => setDelPassword(e.target.value)}
+                className={fieldClass}
+              />
+            </div>
+            {delMsg && <p className="rounded-lg bg-red-100 p-3 text-sm text-red-700">{delMsg}</p>}
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={delBusy}
+                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {delBusy ? 'Deleting...' : 'Permanently delete'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDelete(false);
+                  setDelPassword('');
+                  setDelMsg('');
+                }}
+                className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );

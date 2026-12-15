@@ -27,16 +27,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: 'Asia/Kolkata',
     },
-    emailNotifications: {
-      type: Boolean,
-      default: true,
-    },
-        // Hour of the day (0-23, in the user's timezone) when alerts are sent
+    // Hour of the day (0-23, in the user's timezone) when alerts are sent
     sendHour: {
       type: Number,
       min: 0,
       max: 23,
       default: 9,
+    },
+    emailNotifications: {
+      type: Boolean,
+      default: true,
     },
 
     // Email verification
@@ -51,6 +51,9 @@ const userSchema = new mongoose.Schema(
     // Password reset (same idea: only a hash is stored)
     resetTokenHash: { type: String, select: false },
     resetExpires: { type: Date, select: false },
+
+    // Raising this number logs out every device (it is stored inside each login token)
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
