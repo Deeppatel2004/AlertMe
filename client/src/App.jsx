@@ -15,6 +15,7 @@ import Notifications from './pages/Notifications';
 import Settings from './pages/Settings';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import ReminderDetail from './pages/ReminderDetail';
 
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
                   <Route path="/reminders" element={<Reminders />} />
                   <Route path="/reminders/new" element={<ReminderForm />} />
                   <Route path="/reminders/:id/edit" element={<ReminderForm />} />
+                  <Route path="/reminders/:id" element={<ReminderDetail />} />
                   <Route path="/calendar" element={<Calendar />} />
                   <Route path="/notifications" element={<Notifications />} />
                   <Route path="/settings" element={<Settings />} />

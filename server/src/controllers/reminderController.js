@@ -1,5 +1,12 @@
 const Reminder = require('../models/Reminder');
-const { getTodayInTimezone, getNextOccurrence } = require('../utils/dateUtils');
+const {
+  getTodayInTimezone,
+  getNextOccurrence,
+  getOccurrences,
+  addDays,
+} = require('../utils/dateUtils');
+
+const MAX_HISTORY = 100;
 
 // Escape special characters so a search text can't break the regex
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -9,6 +16,7 @@ const pickFields = (body) => {
   const allowed = [
     'title',
     'description',
+    'notes',
     'category',
     'eventDate',
     'eventTime',
@@ -44,7 +52,7 @@ const getReminders = async (req, res) => {
   if (status) filter.status = status;
   if (search) {
     const regex = new RegExp(escapeRegex(search), 'i');
-    filter.$or = [{ title: regex }, { description: regex }];
+    filter.$or = [{ title: regex }, { description: regex }, { notes: regex }];
   }
   if (from || to) {
     filter.eventDate = {};
@@ -54,6 +62,7 @@ const getReminders = async (req, res) => {
 
   const [reminders, total] = await Promise.all([
     Reminder.find(filter)
+      .select('-history') // the list does not need the history
       .sort({ eventDate: sort === 'desc' ? -1 : 1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -90,14 +99,65 @@ const deleteReminder = async (req, res) => {
   res.json({ message: 'Reminder deleted' });
 };
 
-// PATCH /api/reminders/:id/complete   (body: { "completed": true | false })
+// PATCH /api/reminders/:id/complete   body: { completed: true | false, note?: string }
+//
+// Marking done always saves a history entry.
+//  - A one-off reminder becomes "completed".
+//  - A repeating reminder stays pending and moves to its next date.
 const toggleComplete = async (req, res) => {
   const reminder = await Reminder.findOne({ _id: req.params.id, user: req.user._id });
   if (!reminder) return res.status(404).json({ message: 'Reminder not found' });
 
-    const completed = req.body?.completed !== false; // default: mark as completed
-  reminder.status = completed ? 'completed' : 'pending';
-  reminder.completedAt = completed ? new Date() : undefined;
+  const completed = req.body?.completed !== false; // default: mark as done
+  const note = String(req.body?.note || '').trim();
+
+  if (completed) {
+    if (reminder.status === 'completed') return res.json({ reminder }); // already done
+
+    reminder.history.push({ date: reminder.eventDate, doneAt: new Date(), note });
+    if (reminder.history.length > MAX_HISTORY) {
+      reminder.history.splice(0, reminder.history.length - MAX_HISTORY); // drop the oldest
+    }
+
+    let moved = false;
+    if (reminder.repeat !== 'none') {
+      const next = getOccurrences(
+        reminder.eventDate,
+        reminder.repeat,
+        addDays(reminder.eventDate, 1),
+        addDays(reminder.eventDate, 400)
+      )[0];
+      if (next) {
+        reminder.eventDate = next; // jump to the next date
+        moved = true;
+      }
+    }
+    if (!moved) {
+      reminder.status = 'completed';
+      reminder.completedAt = new Date();
+    }
+  } else if (reminder.status === 'completed') {
+    // Undo a one-off completion and remove its history entry
+    reminder.status = 'pending';
+    reminder.completedAt = undefined;
+    const times = reminder.history.map((h) => h.date.getTime());
+    const index = times.lastIndexOf(reminder.eventDate.getTime());
+    if (index !== -1) reminder.history.splice(index, 1);
+  }
+
+  await reminder.save();
+  res.json({ reminder });
+};
+
+// DELETE /api/reminders/:id/history/:entryId
+const deleteHistoryEntry = async (req, res) => {
+  const reminder = await Reminder.findOne({ _id: req.params.id, user: req.user._id });
+  if (!reminder) return res.status(404).json({ message: 'Reminder not found' });
+
+  if (!reminder.history.id(req.params.entryId)) {
+    return res.status(404).json({ message: 'History entry not found' });
+  }
+  reminder.history.pull({ _id: req.params.entryId });
   await reminder.save();
   res.json({ reminder });
 };
@@ -115,8 +175,10 @@ const getStats = async (req, res) => {
       Reminder.countDocuments({ ...pendingOneOff, eventDate: today }),
       Reminder.countDocuments({ ...pendingOneOff, eventDate: { $gt: today } }),
       Reminder.countDocuments({ ...pendingOneOff, eventDate: { $lt: today } }),
-      Reminder.findOne({ ...pendingOneOff, eventDate: { $gte: today } }).sort({ eventDate: 1 }),
-      Reminder.find({ user: userId, status: 'pending', repeat: { $ne: 'none' } }),
+      Reminder.findOne({ ...pendingOneOff, eventDate: { $gte: today } })
+        .select('-history')
+        .sort({ eventDate: 1 }),
+      Reminder.find({ user: userId, status: 'pending', repeat: { $ne: 'none' } }).select('-history'),
     ]);
 
   let todayTotal = todayCount;
@@ -148,5 +210,6 @@ module.exports = {
   updateReminder,
   deleteReminder,
   toggleComplete,
+  deleteHistoryEntry,
   getStats,
 };

@@ -26,6 +26,7 @@ const fieldClass =
 const emptyForm = {
   title: '',
   description: '',
+  notes: '',
   category: '',
   eventDate: '',
   eventTime: '',
@@ -55,6 +56,7 @@ export default function ReminderForm() {
         setForm({
           title: r.title,
           description: r.description || '',
+          notes: r.notes || '',
           category: r.category,
           eventDate: r.eventDate.slice(0, 10), // "2027-01-15T00:00:00.000Z" -> "2027-01-15"
           eventTime: r.eventTime || '',
@@ -99,16 +101,22 @@ export default function ReminderForm() {
     setServerError('');
     if (!validate()) return;
 
-    const payload = { ...form, title: form.title.trim(), description: form.description.trim() };
+    const payload = {
+      ...form,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      notes: form.notes.trim(),
+    };
 
     setSubmitting(true);
     try {
       if (isEdit) {
         await api.put(`/reminders/${id}`, payload);
+        navigate(`/reminders/${id}`);
       } else {
         await api.post('/reminders', payload);
+        navigate('/reminders');
       }
-      navigate('/reminders');
     } catch (err) {
       setServerError(err.response?.data?.message || 'Cannot reach the server. Try again.');
     } finally {
@@ -120,14 +128,16 @@ export default function ReminderForm() {
     return <div className="h-96 animate-pulse rounded-2xl bg-gray-200 dark:bg-gray-700" />;
   }
 
+  const backTo = isEdit ? `/reminders/${id}` : '/reminders';
+
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
         <Link
-          to="/reminders"
+          to={backTo}
           className="mb-2 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400"
         >
-          <ArrowLeft size={16} /> Back to reminders
+          <ArrowLeft size={16} /> Back
         </Link>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           {isEdit ? 'Edit reminder' : 'New reminder'}
@@ -162,7 +172,7 @@ export default function ReminderForm() {
             value={form.description}
             onChange={handleChange}
             maxLength={500}
-            rows={3}
+            rows={2}
             className={fieldClass}
           />
         </div>
@@ -262,6 +272,24 @@ export default function ReminderForm() {
           </select>
         </div>
 
+        <div>
+          <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Notes (optional)
+          </label>
+          <textarea
+            name="notes"
+            value={form.notes}
+            onChange={handleChange}
+            maxLength={2000}
+            rows={4}
+            placeholder="Policy number, who to call, where the paper is kept..."
+            className={fieldClass}
+          />
+          <p className="mt-1 text-right text-xs text-gray-500 dark:text-gray-400">
+            {form.notes.length}/2000
+          </p>
+        </div>
+
         <div className="flex gap-3 pt-2">
           <button
             type="submit"
@@ -271,7 +299,7 @@ export default function ReminderForm() {
             {submitting ? 'Saving...' : isEdit ? 'Save changes' : 'Create reminder'}
           </button>
           <Link
-            to="/reminders"
+            to={backTo}
             className="rounded-lg border border-gray-300 px-5 py-2.5 text-center font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
           >
             Cancel

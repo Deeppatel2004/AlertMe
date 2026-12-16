@@ -15,6 +15,13 @@ const CATEGORIES = [
 
 const NOTIFY_OPTIONS = [30, 15, 7, 3, 1, 0]; // days before the event (0 = on the day)
 
+// One entry per time the reminder was marked done
+const historySchema = new mongoose.Schema({
+  date: { type: Date, required: true }, // the occurrence that was completed
+  doneAt: { type: Date, default: Date.now }, // when the user marked it done
+  note: { type: String, trim: true, maxlength: [300, 'Note cannot be more than 300 characters'], default: '' },
+});
+
 const reminderSchema = new mongoose.Schema(
   {
     user: {
@@ -32,6 +39,13 @@ const reminderSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [500, 'Description cannot be more than 500 characters'],
+      default: '',
+    },
+    // Longer private notes (policy number, who to call...)
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: [2000, 'Notes cannot be more than 2000 characters'],
       default: '',
     },
     category: {
@@ -76,6 +90,8 @@ const reminderSchema = new mongoose.Schema(
       default: 'pending',
     },
     completedAt: Date,
+
+    history: { type: [historySchema], default: [] },
   },
   { timestamps: true }
 );

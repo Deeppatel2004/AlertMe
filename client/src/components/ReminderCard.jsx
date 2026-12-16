@@ -5,7 +5,7 @@ import { formatDate, daysUntil, daysLabel, getDisplayDate } from '../utils/dateU
 
 export default function ReminderCard({ reminder, timezone, onToggleComplete, onDelete }) {
   const category = getCategory(reminder.category);
-   const displayDate = getDisplayDate(reminder, timezone).toISOString();
+  const displayDate = getDisplayDate(reminder, timezone).toISOString();
   const days = daysUntil(displayDate, timezone);
   const completed = reminder.status === 'completed';
   const expired = !completed && days < 0;
@@ -21,7 +21,7 @@ export default function ReminderCard({ reminder, timezone, onToggleComplete, onD
         {category.emoji}
       </div>
 
-      <div className="min-w-0 flex-1">
+      <Link to={`/reminders/${reminder._id}`} className="min-w-0 flex-1">
         <p
           className={`truncate font-semibold text-gray-900 dark:text-white ${
             completed ? 'line-through opacity-60' : ''
@@ -30,16 +30,16 @@ export default function ReminderCard({ reminder, timezone, onToggleComplete, onD
           {reminder.title}
         </p>
         <p className="truncate text-sm text-gray-500 dark:text-gray-400">
-         {category.label} · {formatDate(displayDate)}
+          {category.label} · {formatDate(displayDate)}
           {reminder.eventTime ? ` · ${reminder.eventTime}` : ''}
         </p>
         <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${badge.style}`}>
           {badge.text}
         </span>
-      </div>
+      </Link>
 
       <div className="flex shrink-0 items-center gap-1">
-                <Link
+        <Link
           to={`/reminders/${reminder._id}/edit`}
           aria-label="Edit reminder"
           title="Edit"
@@ -49,8 +49,8 @@ export default function ReminderCard({ reminder, timezone, onToggleComplete, onD
         </Link>
         <button
           onClick={() => onToggleComplete(reminder)}
-          aria-label={completed ? 'Mark as pending' : 'Mark as completed'}
-          title={completed ? 'Mark as pending' : 'Mark as completed'}
+          aria-label={completed ? 'Mark as pending' : 'Mark as done'}
+          title={completed ? 'Mark as pending' : 'Mark as done'}
           className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-green-600 dark:text-gray-400 dark:hover:bg-gray-700"
         >
           {completed ? <RotateCcw size={20} /> : <Check size={20} />}
